@@ -1,0 +1,38 @@
+name: Deploy Frontend to EC2
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Build step
+        run: |
+          echo "Building frontend application..."
+          echo "Build completed at $(date)"
+          
+      - name: Deploy to EC2
+        env:
+          PRIVATE_KEY: ${{ secrets.EC2_SSH_PRIVATE_KEY }}
+          HOST: ${{ secrets.FRONTEND_HOST }}
+          USER: ubuntu
+        run: |
+          # Setup SSH
+          mkdir -p ~/.ssh
+          echo "$PRIVATE_KEY" > ~/.ssh/id_rsa
+          chmod 600 ~/.ssh/id_rsa
+          ssh-keyscan -H $HOST >> ~/.ssh/known_hosts
+          
+          # Copy docker-compose file
+          scp docker-compose.yml deploy.sh $USER@$HOST:/opt/frontend/
+          
+          # Deploy
+          ssh $USER@$HOST 'bash -s' < deploy.sh
